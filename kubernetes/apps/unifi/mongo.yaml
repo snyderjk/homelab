@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: mongo
-          image: docker.io/library/mongo:8.0.38
+          image: docker.io/library/mongo:8.3.17
           args: ["--wiredTigerCacheSizeGB", "0.25"]
           env:
             - {name: MONGO_INITDB_ROOT_USERNAME, value: root}
