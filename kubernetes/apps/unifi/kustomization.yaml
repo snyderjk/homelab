@@ -1,0 +1,20 @@
+# UniFi Network Application (linuxserver image) + its own MongoDB 8.0.
+# UI: https://unifi.snyderhomelab.com (LAN/VPN, via the gateway).
+# Devices inform to http://10.77.1.203:8080/inform (LoadBalancer below) — set as
+# "Inform Host Override" in Settings so adopted devices never learn the pod IP.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: unifi
+resources:
+  - namespace.yaml
+  - externalsecret.yaml
+  - mongo.yaml
+  - unifi.yaml
+  - service.yaml
+  - httproute.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: mongo-init
+    files: [init-mongo.sh]
+    options:
+      disableNameSuffixHash: true

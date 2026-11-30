@@ -1,0 +1,25 @@
+# Device traffic on a fixed LAN-reachable IP. Cluster policy for the same reason as
+# pihole-dns (the announcing node may not run the pod).
+apiVersion: v1
+kind: Service
+metadata:
+  name: unifi-devices
+  annotations:
+    lbipam.cilium.io/ips: 10.77.1.203
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  selector: {app.kubernetes.io/name: unifi}
+  ports:
+    - {name: inform, port: 8080, targetPort: inform, protocol: TCP}
+    - {name: stun, port: 3478, targetPort: stun, protocol: UDP}
+---
+# Web UI, only for the gateway
+apiVersion: v1
+kind: Service
+metadata:
+  name: unifi-web
+spec:
+  selector: {app.kubernetes.io/name: unifi}
+  ports:
+    - {name: https, port: 8443, targetPort: https}

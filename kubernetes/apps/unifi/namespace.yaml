@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unifi
+  labels:
+    # linuxserver (s6) and the official mongo image start as root and drop privileges — baseline
+    pod-security.kubernetes.io/enforce: baseline

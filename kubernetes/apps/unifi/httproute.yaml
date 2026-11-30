@@ -1,0 +1,37 @@
+# LAN/VPN only: wildcard split DNS already sends unifi. to the gateway (no Pangolin resource).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: unifi
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "UniFi"
+    gethomepage.dev/group: "Network"
+    gethomepage.dev/icon: "unifi.png"
+    gethomepage.dev/description: "Switch + access points (LAN / VPN)"
+    gethomepage.dev/pod-selector: "app.kubernetes.io/name=unifi"
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: istio-ingress
+      sectionName: https
+  hostnames:
+    - unifi.snyderhomelab.com
+  rules:
+    - backendRefs:
+        - name: unifi-web
+          port: 8443
+---
+# UniFi only serves HTTPS on 8443, with a self-signed cert. BackendTLSPolicy needs a CA to
+# verify against, so originate TLS with an Istio DestinationRule instead and skip
+# verification for this one in-cluster hop.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: unifi-web
+spec:
+  host: unifi-web.unifi.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: SIMPLE
+      insecureSkipVerify: true

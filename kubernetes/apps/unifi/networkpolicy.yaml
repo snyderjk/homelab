@@ -1,0 +1,36 @@
+# MongoDB: only the UniFi app may connect (the official image has no auth until init runs).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: unifi-db
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: unifi-db}
+  ingress:
+    - fromEndpoints:
+        - matchLabels: {app.kubernetes.io/name: unifi}
+      toPorts:
+        - ports:
+            - {port: "27017", protocol: TCP}
+---
+# UniFi app: devices (anything outside the cluster) on inform/STUN, the gateway on the UI.
+# Egress left open: firmware downloads, cloud/UI account, and the DB.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: unifi
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: unifi}
+  ingress:
+    - fromEntities: [world, cluster]
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+            - {port: "3478", protocol: UDP}
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: istio-ingress
+      toPorts:
+        - ports:
+            - {port: "8443", protocol: TCP}

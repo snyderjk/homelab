@@ -1,0 +1,60 @@
+# Single MongoDB for UniFi. Pinned: mongo can't skip major versions on upgrade.
+# 8.0 needs AVX (fine on the MS-A2s). nas-iscsi so it can follow the pod to any node.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: unifi-db
+spec:
+  serviceName: unifi-db
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: unifi-db}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: unifi-db}
+    spec:
+      containers:
+        - name: mongo
+          image: docker.io/library/mongo:8.0.38
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          env:
+            - {name: MONGO_INITDB_ROOT_USERNAME, value: root}
+            - {name: MONGO_USER, value: unifi}
+            - {name: MONGO_DBNAME, value: unifi}
+            - {name: MONGO_AUTHSOURCE, value: admin}
+          envFrom:
+            - secretRef: {name: unifi-mongo}
+          ports:
+            - {name: mongo, containerPort: 27017}
+          readinessProbe:
+            exec:
+              command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data/db}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d/init-mongo.sh, subPath: init-mongo.sh, readOnly: true}
+      volumes:
+        - name: init
+          configMap: {name: mongo-init, defaultMode: 0555}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: nas-iscsi
+        resources:
+          requests: {storage: 10Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: unifi-db
+spec:
+  clusterIP: None
+  selector: {app.kubernetes.io/name: unifi-db}
+  ports:
+    - {name: mongo, port: 27017, targetPort: mongo}
