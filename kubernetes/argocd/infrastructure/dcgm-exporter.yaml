@@ -11,7 +11,7 @@ spec:
   sources:
     - repoURL: https://nvidia.github.io/dcgm-exporter/helm-charts
       chart: dcgm-exporter
-      targetRevision: 4.9.0
+      targetRevision: 4.10.0
       helm:
         releaseName: dcgm-exporter
         valueFiles:
