@@ -17,7 +17,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: homepage
-          image: ghcr.io/gethomepage/homepage:v2.8.0
+          image: ghcr.io/gethomepage/homepage:v2.9.1
           env:
             - name: MY_POD_IP
               valueFrom:
