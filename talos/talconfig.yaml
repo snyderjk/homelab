@@ -2,7 +2,7 @@
 # Topology: 3 schedulable control planes + 1 worker, Cilium (kube-proxy replacement)
 clusterName: homelab
 talosVersion: v1.14.7
-kubernetesVersion: v1.37.3
+kubernetesVersion: v1.37.4
 
 
 # Shared control-plane VIP (Talos-managed, floats between CP nodes on VLAN 77).
