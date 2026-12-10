@@ -91,6 +91,11 @@
         "/^timberio\\/vector/"
       ],
       "groupName": "monitoring stack"
+    },
+    {
+      "description": "Unifi supports MongoDB up to 8.0",
+      "matchPackageNames": ["docker.io/library/mongo"],
+      "allowedVersions": "<8.1"
     }
   ]
 }
