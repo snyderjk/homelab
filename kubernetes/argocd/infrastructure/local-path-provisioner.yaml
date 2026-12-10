@@ -10,7 +10,7 @@ spec:
   sources:
     # Chart isn't published to a Helm repo — use it straight from the release tag
     - repoURL: https://github.com/rancher/local-path-provisioner
-      targetRevision: v0.0.37
+      targetRevision: v0.0.38
       path: deploy/chart/local-path-provisioner
       helm:
         releaseName: local-path-provisioner
