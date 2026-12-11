@@ -1,4 +1,8 @@
 # istio/istiod — ambient mode (chart keys are top-level, not under pilot:)
+
+global:
+  hub: docker.io/istio
+
 profile: ambient
 
 # Chart default requests 500m / 2Gi, sized for big clusters. Plenty for a homelab.

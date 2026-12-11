@@ -10,25 +10,25 @@ spec:
   project: default
   # Istio ambient: base (CRDs) + istiod + istio-cni + ztunnel, one version, one app.
   sources:
-    - repoURL: https://istio-release.storage.googleapis.com/charts
+    - repoURL: https://blob.istio.io/istio-release/charts
       chart: base
       targetRevision: 1.30.8
       helm:
         releaseName: istio-base
         valueFiles: [$values/kubernetes/infrastructure/istio/values-base.yaml]
-    - repoURL: https://istio-release.storage.googleapis.com/charts
+    - repoURL: https://blob.istio.io/istio-release/charts
       chart: istiod
       targetRevision: 1.30.8
       helm:
         releaseName: istiod
         valueFiles: [$values/kubernetes/infrastructure/istio/values-istiod.yaml]
-    - repoURL: https://istio-release.storage.googleapis.com/charts
+    - repoURL: https://blob.istio.io/istio-release/charts
       chart: cni
       targetRevision: 1.30.8
       helm:
         releaseName: istio-cni
         valueFiles: [$values/kubernetes/infrastructure/istio/values-cni.yaml]
-    - repoURL: https://istio-release.storage.googleapis.com/charts
+    - repoURL: https://blob.istio.io/istio-release/charts
       chart: ztunnel
       targetRevision: 1.30.8
       helm:
