@@ -65,7 +65,11 @@ spec:
       toPorts:
         - ports:
             - {port: "8080", protocol: TCP}
-    - toCIDR: [10.17.1.1/32, 10.17.1.5/32]
+    - toCIDR: [10.17.1.1/32] # pfSense status check
       toPorts:
         - ports:
             - {port: "443", protocol: TCP}
+    - toCIDR: [10.17.1.5/32] # Synology status check
+      toPorts:
+        - ports:
+            - {port: "5001", protocol: TCP}
