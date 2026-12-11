@@ -12,25 +12,25 @@ spec:
   sources:
     - repoURL: https://blob.istio.io/istio-release/charts
       chart: base
-      targetRevision: 1.30.8
+      targetRevision: 1.32.1
       helm:
         releaseName: istio-base
         valueFiles: [$values/kubernetes/infrastructure/istio/values-base.yaml]
     - repoURL: https://blob.istio.io/istio-release/charts
       chart: istiod
-      targetRevision: 1.30.8
+      targetRevision: 1.32.1
       helm:
         releaseName: istiod
         valueFiles: [$values/kubernetes/infrastructure/istio/values-istiod.yaml]
     - repoURL: https://blob.istio.io/istio-release/charts
       chart: cni
-      targetRevision: 1.30.8
+      targetRevision: 1.32.1
       helm:
         releaseName: istio-cni
         valueFiles: [$values/kubernetes/infrastructure/istio/values-cni.yaml]
     - repoURL: https://blob.istio.io/istio-release/charts
       chart: ztunnel
-      targetRevision: 1.30.8
+      targetRevision: 1.32.1
       helm:
         releaseName: ztunnel
         valueFiles: [$values/kubernetes/infrastructure/istio/values-ztunnel.yaml]
