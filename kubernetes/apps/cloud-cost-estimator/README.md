@@ -17,27 +17,32 @@ The database is `estimator` on the shared `databases/pg-main` cluster, owned by 
 
 ## One-time setup (before the first sync)
 
-Log in and define `v` as in `infrastructure/vault/README.md` ("Using it from an app"). Every value goes in over stdin (`key=-`), so it stays out of argv and shell history. `kv put` takes only one `-` key, so the multi-key secrets use `put` first and `patch` for the rest.
+Use the local `vault` CLI. `~/.zshrc` sets `VAULT_ADDR=https://vault.snyderhomelab.com` and `alias v=vault`. Values go in over stdin (`key=-`), so they stay out of argv and shell history. `kv put` takes only one `-` key, so the multi-key secret uses `put` first and then `patch`.
 
 ```bash
+vault login -method=userpass username=YOURNAME   # prompts; token cached in ~/.vault-token
+
 # 1. Database role password (generated; databases/ and this app both read it).
-openssl rand -base64 32 | tr -d '/+=\n' | v kv put secret/cloud-cost-estimator/db password=-
+openssl rand -base64 32 | tr -d '/+=\n' | vault kv put secret/cloud-cost-estimator/db password=-
 
 # 2. Pricing credentials, read-only. AWS: an IAM user with only
 #    pricing:GetProducts, pricing:DescribeServices and pricing:GetAttributeValues.
 #    GCP: an API key restricted to the Cloud Billing API.
-ask() { printf '%s: ' "$1"; stty -echo; read -r S; stty echo; echo; }
-ask aws_access_key_id;     printf %s "$S" | v kv put   secret/cloud-cost-estimator/pricing aws_access_key_id=-
-ask aws_secret_access_key; printf %s "$S" | v kv patch secret/cloud-cost-estimator/pricing aws_secret_access_key=-
-ask gcp_api_key;           printf %s "$S" | v kv patch secret/cloud-cost-estimator/pricing gcp_api_key=-; unset S
+#    (read -rs "S?prompt" is zsh: a hidden prompt.)
+read -rs "S?aws_access_key_id: ";     echo; printf %s "$S" | vault kv put   secret/cloud-cost-estimator/pricing aws_access_key_id=-
+read -rs "S?aws_secret_access_key: "; echo; printf %s "$S" | vault kv patch secret/cloud-cost-estimator/pricing aws_secret_access_key=-
+read -rs "S?gcp_api_key: ";           echo; printf %s "$S" | vault kv patch secret/cloud-cost-estimator/pricing gcp_api_key=-
 
 # 3. GHCR pull token: a classic PAT with read:packages only
 #    (https://github.com/settings/tokens/new?scopes=read:packages).
-ask token; printf %s "$S" | v kv put secret/cloud-cost-estimator/ghcr username=snyderjk token=-; unset S
+read -rs "S?ghcr token: "; echo; printf %s "$S" | vault kv put secret/cloud-cost-estimator/ghcr username=snyderjk token=-
+unset S
 
-# Check: lists the keys (values are masked only in the UI, so don't paste this output anywhere).
-v kv metadata get secret/cloud-cost-estimator/pricing >/dev/null && echo pricing ok
+# Check (key names only, no values):
+vault kv get -format=json secret/cloud-cost-estimator/pricing | jq -r '.data.data | keys[]'
 ```
+
+Or use the UI at https://vault.snyderhomelab.com: KV `secret`, paths `cloud-cost-estimator/{db,pricing,ghcr}`, with the key names above.
 
 Add a split-DNS record for `estimator.snyderhomelab.com` pointing at the gateway, the same as the other apps.
 
