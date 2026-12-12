@@ -20,4 +20,4 @@ resources:
   - networkpolicy.yaml
 images:
   - name: ghcr.io/snyderjk/cloud-cost-estimator
-    newTag: sha-REPLACE_ME # set to the first sha-<commit> tag CI pushes
+    newTag: sha-f1dcfd7 # cloud-cost-estimator main f1dcfd7 (Phase 8 image)
