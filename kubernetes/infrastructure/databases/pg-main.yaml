@@ -24,6 +24,14 @@ spec:
     parameters:
       shared_buffers: 256MB
       max_connections: "200"
+  # One login role per app; its database is a Database resource next to it
+  # (e.g. estimator.yaml). Passwords come from Vault via ExternalSecrets.
+  managed:
+    roles:
+      - name: estimator # cloud-cost-estimator
+        ensure: present
+        login: true
+        passwordSecret: {name: estimator-db-role}
   # Continuous WAL archiving + base backups via the Barman Cloud plugin -> S3
   plugins:
     - name: barman-cloud.cloudnative-pg.io

@@ -1,0 +1,44 @@
+# Migrates and loads seed/ (rate card, assumption sets, size maps) on every
+# sync, before the API rolls. Idempotent; on an empty database it also creates
+# the sample project. Runs from the same image as the API.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: seed
+    spec:
+      restartPolicy: Never
+      imagePullSecrets: [{name: ghcr-pull}]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: seed
+          image: ghcr.io/snyderjk/cloud-cost-estimator
+          command: [/app/bin/seed, -dir, /app/seed]
+          env:
+            - {name: APP_ENV, value: dev}
+            - {name: AUTH_DISABLED, value: "true"} # until Phase 7 (Entra sign-in)
+            - {name: AWS_EC2_METADATA_DISABLED, value: "true"} # keys come from the secret; don't probe IMDS
+          envFrom:
+            - secretRef: {name: estimator-db}
+            - secretRef: {name: estimator-pricing}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
