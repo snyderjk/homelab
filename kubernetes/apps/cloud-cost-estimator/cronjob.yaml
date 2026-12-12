@@ -1,0 +1,46 @@
+# Nightly list-price sync: saves a new synced rate card per cloud only when a
+# price changed. New estimates pick it up; existing ones keep theirs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pricesync
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/Chicago
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/component: pricesync
+        spec:
+          restartPolicy: Never
+          imagePullSecrets: [{name: ghcr-pull}]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: pricesync
+              image: ghcr.io/snyderjk/cloud-cost-estimator
+              command: [/app/bin/pricesync]
+              env:
+                - {name: APP_ENV, value: dev}
+                - {name: AUTH_DISABLED, value: "true"}
+                - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+              envFrom:
+                - secretRef: {name: estimator-db}
+                - secretRef: {name: estimator-pricing}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}

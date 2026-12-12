@@ -1,0 +1,23 @@
+# estimator.snyderhomelab.com: Cloud Cost Estimator (github.com/snyderjk/cloud-cost-estimator).
+# LAN/VPN only, via split DNS. Sign-in isn't built yet (Phase 7): every request
+# is a dev user with all roles, so do NOT add a Pangolin resource for it.
+# Image: built by that repo's CI on main. Deploy = bump the tag in images: below.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cloud-cost-estimator
+labels:
+  - pairs:
+      app.kubernetes.io/name: cloud-cost-estimator
+    includeSelectors: true
+resources:
+  - namespace.yaml
+  - externalsecret.yaml
+  - seed-job.yaml
+  - deployment.yaml
+  - service.yaml
+  - httproute.yaml
+  - cronjob.yaml
+  - networkpolicy.yaml
+images:
+  - name: ghcr.io/snyderjk/cloud-cost-estimator
+    newTag: sha-REPLACE_ME # set to the first sha-<commit> tag CI pushes

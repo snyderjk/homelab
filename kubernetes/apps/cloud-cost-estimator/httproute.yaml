@@ -1,0 +1,23 @@
+# LAN/VPN only (split DNS -> gateway). No Pangolin resource: no sign-in yet.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: estimator
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Cloud Cost Estimator"
+    gethomepage.dev/group: "Apps"
+    gethomepage.dev/icon: "mdi-calculator-variant"
+    gethomepage.dev/description: "T-shirt cloud cost estimates"
+    gethomepage.dev/pod-selector: "app.kubernetes.io/component=api"
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: istio-ingress
+      sectionName: https
+  hostnames:
+    - estimator.snyderhomelab.com
+  rules:
+    - backendRefs:
+        - name: api
+          port: 80

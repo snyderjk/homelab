@@ -1,0 +1,44 @@
+# In: gateway only (to the API). Out: DNS, pg-main, and the three public
+# pricing APIs. Nothing else on the internet.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cloud-cost-estimator
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloud-cost-estimator
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: istio-ingress
+            gateway.networking.k8s.io/gateway-name: homelab
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: UDP}
+            - {port: "53", protocol: TCP}
+          rules:
+            dns: # DNS proxy visibility, required for toFQDNs below
+              - matchPattern: "*"
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: databases
+            cnpg.io/cluster: pg-main
+      toPorts:
+        - ports:
+            - {port: "5432", protocol: TCP}
+    - toFQDNs:
+        - matchName: prices.azure.com # Azure Retail Prices API
+        - matchName: api.pricing.us-east-1.amazonaws.com # AWS Price List Query API
+        - matchName: cloudbilling.googleapis.com # GCP Cloud Billing Catalog API
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
