@@ -22,4 +22,4 @@ resources:
   - dashboard.yaml
 images:
   - name: ghcr.io/snyderjk/cloud-cost-estimator
-    newTag: sha-f1dcfd7 # cloud-cost-estimator main f1dcfd7 (Phase 8 image)
+    newTag: sha-7c8e5b4 # cloud-cost-estimator main 7c8e5b4 (metrics)
