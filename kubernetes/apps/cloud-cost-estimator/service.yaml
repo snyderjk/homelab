@@ -7,3 +7,4 @@ spec:
     app.kubernetes.io/component: api
   ports:
     - {name: http, port: 80, targetPort: http}
+    - {name: metrics, port: 8081, targetPort: metrics} # Prometheus only; not on the HTTPRoute

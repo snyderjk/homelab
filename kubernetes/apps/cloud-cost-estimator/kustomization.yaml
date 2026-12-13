@@ -18,6 +18,8 @@ resources:
   - httproute.yaml
   - cronjob.yaml
   - networkpolicy.yaml
+  - servicemonitor.yaml
+  - dashboard.yaml
 images:
   - name: ghcr.io/snyderjk/cloud-cost-estimator
     newTag: sha-f1dcfd7 # cloud-cost-estimator main f1dcfd7 (Phase 8 image)

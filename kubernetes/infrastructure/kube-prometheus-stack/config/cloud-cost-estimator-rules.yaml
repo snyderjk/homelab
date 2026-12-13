@@ -1,0 +1,27 @@
+# Alerts for kubernetes/apps/cloud-cost-estimator (pricesync CronJob nightly at 03:00).
+# estimator_pricesync_* come from the API, which reads the sync_runs table; both
+# replicas report them, hence max by.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cloud-cost-estimator
+  namespace: monitoring
+spec:
+  groups:
+    - name: cloud-cost-estimator
+      rules:
+        - alert: EstimatorPriceSyncStale
+          # 0 = never succeeded. 26h gives the nightly run a couple of hours' slack.
+          expr: time() - max by (provider, region_type) (estimator_pricesync_last_success_timestamp_seconds{namespace="cloud-cost-estimator"}) > 26 * 3600
+          for: 15m
+          labels: {severity: warning}
+          annotations:
+            summary: "Estimator price sync for {{ $labels.provider }}/{{ $labels.region_type }} hasn't succeeded in {{ $value | humanizeDuration }}"
+            description: 'New estimates use the last good rate card. Logs: Grafana Explore {namespace="cloud-cost-estimator", container="pricesync"}, or kubectl -n cloud-cost-estimator logs job/<latest>'
+        - alert: EstimatorSyncMetricsDown
+          expr: max(estimator_pricesync_metrics_up{namespace="cloud-cost-estimator"}) == 0
+          for: 15m
+          labels: {severity: warning}
+          annotations:
+            summary: "Estimator API can't read sync_runs from pg-main"
+            description: "kubectl -n cloud-cost-estimator logs deploy/api | grep 'read sync runs'"
