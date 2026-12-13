@@ -1,0 +1,15 @@
+# Scrapes the API's /metrics (port 8081, not routed by the gateway): request
+# latency by route, and the nightly pricesync's latest run per provider (the
+# API reads it from the sync_runs table; Prometheus can't scrape the CronJob).
+# Alerts: kube-prometheus-stack/config/cloud-cost-estimator-rules.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloud-cost-estimator
+  endpoints:
+    - port: metrics
+      interval: 60s

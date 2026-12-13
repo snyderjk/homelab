@@ -1,5 +1,5 @@
-# In: gateway only (to the API). Out: DNS, pg-main, and the three public
-# pricing APIs. Nothing else on the internet.
+# In: gateway (to the API) and Prometheus (to /metrics). Out: DNS, pg-main,
+# and the three public pricing APIs. Nothing else on the internet.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -16,6 +16,13 @@ spec:
       toPorts:
         - ports:
             - {port: "8080", protocol: TCP}
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - {port: "8081", protocol: TCP}
   egress:
     - toEndpoints:
         - matchLabels:

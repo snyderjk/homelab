@@ -58,3 +58,9 @@ kubectl -n cloud-cost-estimator logs job/seed
 kubectl -n cloud-cost-estimator create job --from=cronjob/pricesync pricesync-now   # run a sync now
 kubectl -n databases get database estimator
 ```
+
+## Monitoring
+
+- **Metrics:** the API serves `/metrics` on port 8081 (Service port `metrics`, not on the HTTPRoute), scraped by `servicemonitor.yaml`. Request latency is labelled by route, and each provider's latest sync is labelled by provider and region type. The CronJob can't be scraped, so `pricesync` writes each run to the `sync_runs` table and the API serves it.
+- **Dashboard:** Grafana, "Cloud Cost Estimator" (`dashboard.yaml`): sync age and status, duration, prices fetched, changed and flagged cells, API latency and errors, and logs.
+- **Alerts** (`infrastructure/kube-prometheus-stack/config/cloud-cost-estimator-rules.yaml`, to Pushover): `EstimatorPriceSyncStale` fires when a provider hasn't synced successfully in 26 hours. `EstimatorSyncMetricsDown` fires when the API can't read `sync_runs`.
