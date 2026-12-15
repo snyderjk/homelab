@@ -22,4 +22,4 @@ resources:
   - dashboard.yaml
 images:
   - name: ghcr.io/snyderjk/cloud-cost-estimator
-    newTag: sha-7c8e5b4 # cloud-cost-estimator main 7c8e5b4 (metrics)
+    newTag: sha-38c0994 # cloud-cost-estimator main 38c0994 (duplicate rate card fix)
