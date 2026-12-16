@@ -22,4 +22,4 @@ resources:
   - dashboard.yaml
 images:
   - name: ghcr.io/snyderjk/cloud-cost-estimator
-    newTag: sha-10d1745 # cloud-cost-estimator main 10d1745 (issue and lock estimates)
+    newTag: sha-525025e # cloud-cost-estimator main 525025e (assumptions, exclusions and risks)
