@@ -35,6 +35,10 @@ spec:
   owner: wger
   ensure: present
   databaseReclaimPolicy: retain # deleting this resource never drops the data
+  # CNPG revokes PUBLIC's CONNECT on databases it creates; only the owner can connect.
+  permissions:
+    connect:
+      - name: powersync_storage
   schemas:
     # PowerSync's bucket storage lives in its own schema inside the wger database
     - name: powersync
