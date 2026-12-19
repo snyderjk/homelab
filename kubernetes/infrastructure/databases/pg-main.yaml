@@ -32,6 +32,10 @@ spec:
         ensure: present
         login: true
         passwordSecret: {name: estimator-db-role}
+      - name: wger # wger
+        ensure: present
+        login: true
+        passwordSecret: {name: wger-db-role}
   # Continuous WAL archiving + base backups via the Barman Cloud plugin -> S3
   plugins:
     - name: barman-cloud.cloudnative-pg.io
