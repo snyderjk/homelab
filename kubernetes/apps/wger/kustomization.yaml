@@ -1,0 +1,25 @@
+# wger 2.7 (workouts, nutrition, body weight): https://wger.snyderhomelab.com, LAN/VPN only.
+# web (gunicorn + nginx sidecar), celery worker + beat, redis; data in pg-main (databases/wger.yaml)
+# and media on NFS (nas-nfs-app). No PowerSync (mobile offline mode) yet.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: wger
+labels:
+  - pairs:
+      app.kubernetes.io/name: wger
+    includeSelectors: true
+resources:
+  - namespace.yaml
+  - externalsecret.yaml
+  - storage.yaml
+  - redis.yaml
+  - web.yaml
+  - celery.yaml
+  - httproute.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  # Hash suffix on purpose: changing wger.env rolls web, worker and beat
+  - name: wger-env
+    envs: [wger.env]
+  - name: wger-nginx
+    files: [nginx.conf]

@@ -1,0 +1,12 @@
+# Uploaded photos + exercise images/videos synced from wger.de. Written by web AND the
+# celery worker, so ReadWriteMany on NFS. nas-nfs-app = mode 0777 dirs (wger runs as uid 1000).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wger-media
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: nas-nfs-app
+  resources:
+    requests:
+      storage: 20Gi

@@ -1,0 +1,81 @@
+# Background jobs (weekly sync from wger.de, cache warm-up). Same image and settings as web.
+# Until web has created the tables on first start, these crash-loop and retry: expected.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wger-celery-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: celery-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: celery-worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: docker.io/wger/server:2.7.0
+          command: ["/start-worker"]
+          envFrom:
+            - configMapRef: {name: wger-env}
+            - secretRef: {name: wger-secrets}
+          resources:
+            requests: {cpu: 50m, memory: 384Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: media, mountPath: /home/wger/media}
+      volumes:
+        - name: media
+          persistentVolumeClaim: {claimName: wger-media}
+---
+# The scheduler: exactly one, or jobs run twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wger-celery-beat
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: celery-beat
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: celery-beat
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: beat
+          image: docker.io/wger/server:2.7.0
+          command: ["/start-beat"]
+          envFrom:
+            - configMapRef: {name: wger-env}
+            - secretRef: {name: wger-secrets}
+          resources:
+            requests: {cpu: 10m, memory: 192Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: beat, mountPath: /home/wger/beat}
+      volumes:
+        - name: beat
+          emptyDir: {}
