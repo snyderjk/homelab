@@ -20,7 +20,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: redis
-          image: docker.io/redis:8.6.10-alpine
+          image: docker.io/redis:8.12.2-alpine
           args: ["--save", "", "--appendonly", "no", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
           ports:
             - {name: redis, containerPort: 6379}
