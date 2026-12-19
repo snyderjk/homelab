@@ -1,5 +1,6 @@
-# web: in from the gateway only. web/worker/beat: out to DNS, pg-main, redis and wger.de
-# (exercise/ingredient sync). redis: in from the wger pods only.
+# web: in from the gateway only. web/worker/beat: out to DNS, pg-main, redis, wger.de
+# (exercise/ingredient sync) and api.github.com (landing page star count: wger calls it
+# with NO timeout, so a silent drop hangs gunicorn threads until the site 503s). redis: in from the wger pods only.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -55,6 +56,7 @@ spec:
     - toFQDNs:
         - matchName: wger.de
         - matchPattern: "*.wger.de"
+        - matchName: api.github.com
       toPorts:
         - ports:
             - {port: "443", protocol: TCP}
