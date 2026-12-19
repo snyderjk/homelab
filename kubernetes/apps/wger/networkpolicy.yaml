@@ -1,4 +1,4 @@
-# web: in from the gateway only. web/worker/beat: out to DNS, pg-main, redis, wger.de
+# web: in from the gateway (and PowerSync for the JWKS). web/worker/beat: out to DNS, pg-main, redis, wger.de
 # (exercise/ingredient sync) and api.github.com (landing page star count: wger calls it
 # with NO timeout, so a silent drop hangs gunicorn threads until the site 503s). redis: in from the wger pods only.
 apiVersion: cilium.io/v2
@@ -14,6 +14,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: istio-ingress
             gateway.networking.k8s.io/gateway-name: homelab
+    - fromEndpoints: # PowerSync fetching wger's JWKS (public key)
+        - matchLabels:
+            app.kubernetes.io/component: powersync
       toPorts:
         - ports:
             - {port: "8080", protocol: TCP}
@@ -53,6 +56,12 @@ spec:
       toPorts:
         - ports:
             - {port: "6379", protocol: TCP}
+    - toEndpoints: # nginx sidecar -> PowerSync (/ps/)
+        - matchLabels:
+            app.kubernetes.io/component: powersync
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
     - toFQDNs:
         - matchName: wger.de
         - matchPattern: "*.wger.de"
@@ -78,3 +87,43 @@ spec:
       toPorts:
         - ports:
             - {port: "6379", protocol: TCP}
+---
+# PowerSync: in from the web pod's nginx (/ps/) only. Out: DNS, pg-main (replication +
+# storage), and wger-web for the JWKS.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: wger-powersync
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: powersync
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/component: web
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: UDP}
+            - {port: "53", protocol: TCP}
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: databases
+            cnpg.io/cluster: pg-main
+      toPorts:
+        - ports:
+            - {port: "5432", protocol: TCP}
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/component: web
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}

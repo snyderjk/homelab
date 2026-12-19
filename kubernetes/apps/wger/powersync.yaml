@@ -1,0 +1,75 @@
+# PowerSync: sync service the wger mobile app requires (offline-first). Streams changes from
+# pg-main (logical replication on the "powersync" publication, role wger with REPLICATION),
+# keeps bucket storage in the "powersync" schema (role powersync_storage), and validates app
+# tokens against wger's JWKS. Reached by the app at https://wger.snyderhomelab.com/ps/
+# through the nginx sidecar in wger-web.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wger-powersync
+spec:
+  replicas: 1
+  # One replication slot: never two replicators at once
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: powersync
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: powersync
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 901
+        runAsGroup: 901
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: powersync
+          image: docker.io/journeyapps/powersync-service:1.31.1
+          args: ["start", "-r", "unified"]
+          env:
+            - {name: POWERSYNC_CONFIG_PATH, value: /config/powersync.yaml}
+            - {name: PS_PORT, value: "8080"}
+            # Through the nginx sidecar; serves only the public key
+            - {name: PS_JWKS_URL, value: http://wger-web.wger.svc.cluster.local/api/v2/powersync-keys}
+          envFrom:
+            - secretRef: {name: wger-powersync}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: metrics, containerPort: 9090}
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+      volumes:
+        - name: config
+          configMap:
+            name: wger-powersync
+            items:
+              - {key: powersync-config.yaml, path: powersync.yaml}
+              - {key: powersync-sync-rules.yaml, path: sync_rules.yaml}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wger-powersync
+spec:
+  selector:
+    app.kubernetes.io/component: powersync
+  ports:
+    - {name: http, port: 8080, targetPort: http}

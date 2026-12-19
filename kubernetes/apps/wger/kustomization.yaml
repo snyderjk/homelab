@@ -1,6 +1,6 @@
 # wger 2.7 (workouts, nutrition, body weight): https://wger.snyderhomelab.com, LAN/VPN only.
 # web (gunicorn + nginx sidecar), celery worker + beat, redis; data in pg-main (databases/wger.yaml)
-# and media on NFS (nas-nfs-app). No PowerSync (mobile offline mode) yet.
+# and media on NFS (nas-nfs-app). PowerSync (required by the mobile app) at /ps/.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: wger
@@ -15,6 +15,7 @@ resources:
   - redis.yaml
   - web.yaml
   - celery.yaml
+  - powersync.yaml
   - httproute.yaml
   - networkpolicy.yaml
 configMapGenerator:
@@ -23,3 +24,6 @@ configMapGenerator:
     envs: [wger.env]
   - name: wger-nginx
     files: [nginx.conf]
+  # Hash suffix: config changes restart PowerSync (it doesn't watch its files)
+  - name: wger-powersync
+    files: [powersync-config.yaml, powersync-sync-rules.yaml]
