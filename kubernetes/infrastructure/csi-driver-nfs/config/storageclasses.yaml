@@ -38,3 +38,23 @@ volumeBindingMode: Immediate
 mountOptions:
   - nfsvers=4.1
   - hard
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: nas-nfs-app
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: nas.snyderhomelab.com
+  share: /volume1/kubernetes-nfs
+  # readable folder names on the NAS instead of pvc-<uuid>
+  subDir: ${pvc.metadata.namespace}/${pvc.metadata.name}
+  onDelete: retain
+  mountPermissions: "0777"
+reclaimPolicy: Retain
+allowVolumeExpansion: true # quota isn't enforced on NFS; size is advisory
+volumeBindingMode: Immediate
+mountOptions:
+  - nfsvers=4.1
+  - hard
+
