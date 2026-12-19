@@ -35,3 +35,32 @@ spec:
   owner: wger
   ensure: present
   databaseReclaimPolicy: retain # deleting this resource never drops the data
+  schemas:
+    # PowerSync's bucket storage lives in its own schema inside the wger database
+    - name: powersync
+      owner: powersync_storage
+      ensure: present
+---
+# PowerSync storage role password: Vault secret/wger/powersync (property storage_password),
+# the same one the app's wger-powersync ExternalSecret builds PS_STORAGE_PG_URI from.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: powersync-storage-role
+  namespace: databases
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: vault}
+  target:
+    name: powersync-storage-role
+    template:
+      type: kubernetes.io/basic-auth
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+      data:
+        username: powersync_storage
+        password: "{{ .password }}"
+  data:
+    - secretKey: password
+      remoteRef: {key: wger/powersync, property: storage_password}

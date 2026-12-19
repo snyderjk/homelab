@@ -24,6 +24,10 @@ spec:
     parameters:
       shared_buffers: 256MB
       max_connections: "200"
+      # A logical replication slot (wger's PowerSync) pins WAL until it is consumed. If the
+      # consumer is down for long, cap what it can hold so it can never fill the disk: past
+      # this the slot is invalidated and PowerSync re-snapshots instead.
+      max_slot_wal_keep_size: 2GB
   # One login role per app; its database is a Database resource next to it
   # (e.g. estimator.yaml). Passwords come from Vault via ExternalSecrets.
   managed:
@@ -35,7 +39,12 @@ spec:
       - name: wger # wger
         ensure: present
         login: true
+        replication: true # PowerSync streams changes from the "powersync" publication (logical replication)
         passwordSecret: {name: wger-db-role}
+      - name: powersync_storage # wger's PowerSync bucket storage (schema "powersync" in the wger database)
+        ensure: present
+        login: true
+        passwordSecret: {name: powersync-storage-role}
   # Continuous WAL archiving + base backups via the Barman Cloud plugin -> S3
   plugins:
     - name: barman-cloud.cloudnative-pg.io
