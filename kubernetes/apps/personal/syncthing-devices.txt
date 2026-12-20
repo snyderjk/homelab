@@ -1,0 +1,3 @@
+# Devices allowed to sync personal-vault with the hub: "<name> <device ID>", one per line.
+# Get an ID from the device's Syncthing (Actions -> Show ID / "syncthing device-id").
+# Adding or removing a line restarts the hub pod (~30s) and re-applies the list.
