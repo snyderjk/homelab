@@ -2,3 +2,5 @@
 # Get an ID from the device's Syncthing (Actions -> Show ID / "syncthing device-id").
 # Adding or removing a line restarts the hub pod (~30s) and re-applies the list.
 desktop JTSXWNG-ENQETDV-JBIOFWP-FQQ7FLB-YCPMDRD-YT5CHZM-MKDOO6V-DDQ26AA
+laptop 644D4P7-JTVKPY6-TTVTXHN-7WANOIS-TB4MC2G-7IS36GQ-JYLHGDJ-P73WQQ5
+phone AODMOXI-2GX3WEO-VYRZN77-TPOOXXF-LQDJ5TE-ZQZ7J5T-Z4SDYMS-5UVYNQY
