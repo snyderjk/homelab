@@ -1,0 +1,199 @@
+# Syncthing hub for the personal-vault folder (zk notes). Every device keeps a full local
+# copy and syncs through this always-on peer; with the hub down devices keep working and
+# catch up later. Private: no discovery/relays; devices dial tcp://10.77.1.204:22000.
+# Settings + device list: syncthing-configure.sh (sidecar), syncthing-devices.txt.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: syncthing
+spec:
+  replicas: 1
+  serviceName: syncthing-gui
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: syncthing
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: syncthing
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # Creates keys + config on first start; sets the GUI login from Vault every start
+        # (password via stdin, never on a command line). Keys and device ID are kept.
+        - name: gui-login
+          image: docker.io/syncthing/syncthing:2.2.0
+          command: [/bin/sh, -c]
+          args: ['printf %s "$GUI_PASSWORD" | /bin/syncthing generate --no-port-probing --gui-user="$GUI_USER" --gui-password=-']
+          env:
+            - {name: STHOMEDIR, value: /var/syncthing/config}
+            - name: GUI_USER
+              valueFrom: {secretKeyRef: {name: syncthing-gui, key: gui_user}}
+            - name: GUI_PASSWORD
+              valueFrom: {secretKeyRef: {name: syncthing-gui, key: gui_password}}
+          securityContext: &secctx
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /var/syncthing}
+      containers:
+        - name: syncthing
+          image: docker.io/syncthing/syncthing:2.2.0
+          args: [serve, --no-browser, --no-upgrade]
+          env:
+            - {name: STHOMEDIR, value: /var/syncthing/config}
+            - {name: STGUIADDRESS, value: "0.0.0.0:8384"}
+            - {name: TZ, value: America/Chicago}
+          ports:
+            - {name: gui, containerPort: 8384}
+            - {name: sync-tcp, containerPort: 22000, protocol: TCP}
+            - {name: sync-quic, containerPort: 22000, protocol: UDP}
+          startupProbe:
+            httpGet: {path: /rest/noauth/health, port: gui}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /rest/noauth/health, port: gui}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /rest/noauth/health, port: gui}
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          securityContext: *secctx
+          volumeMounts:
+            - {name: data, mountPath: /var/syncthing}
+        - name: configure
+          image: docker.io/syncthing/syncthing:2.2.0
+          command: [/bin/sh, /etc/syncthing-hub/syncthing-configure.sh]
+          resources:
+            requests: {cpu: 1m, memory: 8Mi}
+            limits: {memory: 32Mi}
+          securityContext: *secctx
+          volumeMounts:
+            # read-write: seeds .stignore/.stglobalignore in the folder on first start
+            - {name: data, mountPath: /var/syncthing}
+            - {name: hub, mountPath: /etc/syncthing-hub, readOnly: true}
+      volumes:
+        - name: hub
+          projected:
+            sources:
+              - configMap:
+                  name: syncthing-hub
+              - configMap:
+                  name: syncthing-devices
+  # config/ (keys, config.xml, index DB) and personal-vault/ (the notes + .stversions)
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: nas-iscsi
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: syncthing-gui
+spec:
+  selector:
+    app.kubernetes.io/component: syncthing
+  ports:
+    - {name: http, port: 80, targetPort: gui}
+---
+# Sync port for devices (LAN + WireGuard via pfSense). TCP and QUIC; Istio ambient doesn't
+# touch it (namespace not enrolled).
+apiVersion: v1
+kind: Service
+metadata:
+  name: syncthing-sync
+  annotations:
+    lbipam.cilium.io/ips: 10.77.1.204
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/component: syncthing
+  ports:
+    - {name: sync-tcp, port: 22000, targetPort: sync-tcp, protocol: TCP}
+    - {name: sync-quic, port: 22000, targetPort: sync-quic, protocol: UDP}
+---
+# LAN/VPN only (split DNS -> gateway). No Pangolin resource, by design.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: syncthing
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Syncthing"
+    gethomepage.dev/group: "Apps"
+    gethomepage.dev/icon: "syncthing.png"
+    gethomepage.dev/description: "Notes sync hub"
+    gethomepage.dev/pod-selector: "app.kubernetes.io/component=syncthing"
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: istio-ingress
+      sectionName: https
+  hostnames:
+    - syncthing.snyderhomelab.com
+  rules:
+    - backendRefs:
+        - name: syncthing-gui
+          port: 80
+---
+# In: GUI from the gateway; 22000 TCP/UDP from devices. Source is "world" when the client IP
+# survives, "cluster" (node SNAT) when the LB node isn't the pod's node, so a per-CIDR rule
+# can't be enforced here; pfSense decides who reaches 10.77.1.204, and Syncthing itself only
+# talks to device IDs listed in syncthing-devices.txt (mutual TLS).
+# Out: nothing (no discovery, relays, STUN, upgrades or usage reporting).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: syncthing
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: syncthing
+  enableDefaultDeny: {ingress: true, egress: true}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: istio-ingress
+            gateway.networking.k8s.io/gateway-name: homelab
+      toPorts:
+        - ports:
+            - {port: "8384", protocol: TCP}
+    - fromEntities: [world, cluster]
+      toPorts:
+        - ports:
+            - {port: "22000", protocol: TCP}
+            - {port: "22000", protocol: UDP}
+---
+# Vault (created by hand): secret/personal/syncthing  gui_user, gui_password
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: syncthing-gui
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: vault}
+  target:
+    name: syncthing-gui
+  data:
+    - secretKey: gui_user
+      remoteRef: {key: personal/syncthing, property: gui_user}
+    - secretKey: gui_password
+      remoteRef: {key: personal/syncthing, property: gui_password}

@@ -1,6 +1,7 @@
 # Personal sync hub (personal data only; never work data). Every device keeps its own full
 # local copy; the cluster is only where they meet.
 #   taskchampion.yaml  Taskwarrior 3 sync (tasks.snyderhomelab.com)
+#   syncthing.yaml     Syncthing hub for personal-vault (sync 10.77.1.204:22000, GUI syncthing.snyderhomelab.com)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: personal
@@ -11,3 +12,13 @@ labels:
 resources:
   - namespace.yaml
   - taskchampion.yaml
+  - syncthing.yaml
+configMapGenerator:
+  # Hash suffix: editing any of these restarts the hub, which re-applies them
+  - name: syncthing-hub
+    files:
+      - syncthing-configure.sh
+      - stglobalignore=syncthing-stglobalignore
+  - name: syncthing-devices
+    files:
+      - devices.txt=syncthing-devices.txt

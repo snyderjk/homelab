@@ -1,0 +1,24 @@
+// Ignore patterns for personal-vault. This file syncs to every device; each device's own
+// .stignore (which never syncs) contains just:  #include .stglobalignore
+// Seeded by the hub on first start; edit it from any device like a note.
+
+// zk's SQLite index: every device rebuilds its own with "zk index"
+.zk/notebook.db
+.zk/notebook.db-*
+
+// Obsidian per-device UI state (the rest of .obsidian syncs, e.g. settings and plugins)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+
+// Never sync git metadata (the history repo lives outside this folder)
+.git
+
+// OS / editor junk ((?d) = may be deleted if it blocks a folder delete)
+(?d).DS_Store
+(?d)Thumbs.db
+(?d)desktop.ini
+(?d).Trash-*
+*.swp
+*.swo
+*~
+.~lock.*
