@@ -1,0 +1,15 @@
+# Actual Budget (https://actualbudget.org): envelope budgeting, local-first (each browser/phone
+# keeps a full copy and syncs through this server). Data: SQLite on nas-iscsi.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: actual
+labels:
+  - pairs:
+      app.kubernetes.io/name: actual
+    includeSelectors: true
+resources:
+  - namespace.yaml
+  - storage.yaml
+  - deployment.yaml
+  - httproute.yaml
+  - networkpolicy.yaml
