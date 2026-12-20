@@ -1,0 +1,8 @@
+# Personal data only (tasks, notes sync). Not enrolled in Istio ambient: Syncthing's raw
+# TCP/UDP 22000 (phase 2) goes straight through Cilium.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: personal
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,0 +1,137 @@
+# Taskwarrior 3 sync server. Clients encrypt everything with sync.encryption_secret, which
+# never comes here; the server only stores opaque versions/snapshots (SQLite on the PVC).
+# Every device shares ONE client ID (= "my task list"); CLIENT_ID allowlists it, so any
+# other ID gets 403. New devices just reuse the same client ID + secret.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: taskchampion-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: nas-iscsi
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taskchampion
+spec:
+  replicas: 1
+  # RWO volume + SQLite: never two pods at once
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: taskchampion
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: taskchampion
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1092 # "taskchampion" in the image
+        runAsGroup: 100 # "users"
+        fsGroup: 100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: taskchampion
+          image: ghcr.io/gothenburgbitfactory/taskchampion-sync-server:0.7.1
+          # The image's entrypoint needs root (chown + su-exec) and silently exits
+          # without starting when it isn't; run the binary directly.
+          command: [/bin/taskchampion-sync-server]
+          env:
+            - {name: DATA_DIR, value: /data}
+            - {name: LISTEN, value: "0.0.0.0:8080"}
+            - {name: RUST_LOG, value: info}
+            - name: CLIENT_ID # comma-separated allowlist
+              valueFrom:
+                secretKeyRef: {name: taskchampion, key: client_id}
+          ports:
+            - {name: http, containerPort: 8080}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: taskchampion-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: taskchampion
+spec:
+  selector:
+    app.kubernetes.io/component: taskchampion
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+# LAN/VPN only (split DNS -> gateway). No Pangolin resource, by design.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: taskchampion
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: istio-ingress
+      sectionName: https
+  hostnames:
+    - tasks.snyderhomelab.com
+  rules:
+    - backendRefs:
+        - name: taskchampion
+          port: 80
+---
+# In: the gateway only. Out: nothing (the server never calls out).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: taskchampion
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: taskchampion
+  enableDefaultDeny: {ingress: true, egress: true}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: istio-ingress
+            gateway.networking.k8s.io/gateway-name: homelab
+      toPorts:
+        - ports:
+            - {port: "8080", protocol: TCP}
+---
+# Vault (created by hand): secret/personal/taskchampion  client_id
+# Only the client ID. The encryption secret never goes on the cluster.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: taskchampion
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: vault}
+  target:
+    name: taskchampion
+  data:
+    - secretKey: client_id
+      remoteRef: {key: personal/taskchampion, property: client_id}

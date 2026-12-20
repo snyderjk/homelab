@@ -1,0 +1,13 @@
+# Personal sync hub (personal data only; never work data). Every device keeps its own full
+# local copy; the cluster is only where they meet.
+#   taskchampion.yaml  Taskwarrior 3 sync (tasks.snyderhomelab.com)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: personal
+labels:
+  - pairs:
+      app.kubernetes.io/name: personal
+    includeSelectors: true
+resources:
+  - namespace.yaml
+  - taskchampion.yaml
