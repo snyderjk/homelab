@@ -1,0 +1,12 @@
+# Actual keeps everything in SQLite files under /data (server-files: accounts/login;
+# user-files: one file per budget). SQLite wants block storage, not NFS -> nas-iscsi (Retain).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: actual-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: nas-iscsi
+  resources:
+    requests:
+      storage: 5Gi
