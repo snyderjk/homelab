@@ -1,0 +1,42 @@
+# In: gateway, to oauth2-proxy only. Out: DNS, GitHub (sign-in), OpenRouter
+# (hosted model), and Ollama on the desktop. Nothing else.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: standards-adr-ai
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: standards-adr-ai
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: istio-ingress
+            gateway.networking.k8s.io/gateway-name: homelab
+      toPorts:
+        - ports:
+            - {port: "4180", protocol: TCP}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - {port: "53", protocol: UDP}
+            - {port: "53", protocol: TCP}
+          rules:
+            dns: # DNS proxy visibility, required for toFQDNs below
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: github.com # OAuth authorize/token
+        - matchName: api.github.com # user lookup for --github-user
+        - matchName: openrouter.ai # hosted model
+      toPorts:
+        - ports:
+            - {port: "443", protocol: TCP}
+    - toCIDR:
+        - 10.17.1.10/32 # desktop Ollama
+      toPorts:
+        - ports:
+            - {port: "11434", protocol: TCP}

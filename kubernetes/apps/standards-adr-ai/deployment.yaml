@@ -1,0 +1,97 @@
+# One pod, two containers:
+#   oauth2-proxy  :4180  GitHub sign-in, the only port the Service exposes
+#   app           127.0.0.1:8765  python -m sadr serve (unreachable from outside the pod)
+# The app allows the hosted model only for requests from loopback, i.e. only
+# after the proxy has signed the person in.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 1
+  strategy: {type: Recreate} # one writer for the audit log
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: app
+    spec:
+      imagePullSecrets: [{name: ghcr-pull}]
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --provider=github
+            - --github-user=snyderjk
+            - --email-domain=*
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://127.0.0.1:8765
+            - --redirect-url=https://standards.snyderhomelab.com/oauth2/callback
+            - --reverse-proxy=true
+            - --cookie-secure=true
+            - --cookie-name=_standards_auth
+            - --cookie-expire=168h
+            - --upstream-timeout=300s # local-model chat can take ~30 s, hosted longer on big questions
+            - --skip-provider-button=true
+            - --silence-ping-logging=true
+          envFrom:
+            - secretRef: {name: oauth2-proxy}
+          ports:
+            - {name: http, containerPort: 4180}
+          readinessProbe:
+            httpGet: {path: /ping, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /ping, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+        - name: app
+          image: ghcr.io/snyderjk/standards-adr-ai
+          env:
+            - {name: SADR_DATA, value: /data}
+            - {name: SADR_OLLAMA_URL, value: "http://10.17.1.10:11434"} # desktop, RTX 5080
+          envFrom:
+            - secretRef: {name: openrouter}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+          # Listens on loopback only, so probe from inside the container.
+          readinessProbe:
+            exec:
+              command: [python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3)"]
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: [python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3)"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: data}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
