@@ -1,5 +1,5 @@
-# In: gateway, to oauth2-proxy only. Out: DNS, GitHub (sign-in), OpenRouter
-# (hosted model), and Ollama on the desktop. Nothing else.
+# In: gateway only (LAN via split DNS, public via Pangolin -> gateway).
+# Out: DNS, OpenRouter (hosted model), and Ollama on the desktop. Nothing else.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -15,7 +15,7 @@ spec:
             gateway.networking.k8s.io/gateway-name: homelab
       toPorts:
         - ports:
-            - {port: "4180", protocol: TCP}
+            - {port: "8765", protocol: TCP}
   egress:
     - toEndpoints:
         - matchLabels:
@@ -29,8 +29,6 @@ spec:
             dns: # DNS proxy visibility, required for toFQDNs below
               - matchPattern: "*"
     - toFQDNs:
-        - matchName: github.com # OAuth authorize/token
-        - matchName: api.github.com # user lookup for --github-user
         - matchName: openrouter.ai # hosted model
       toPorts:
         - ports:

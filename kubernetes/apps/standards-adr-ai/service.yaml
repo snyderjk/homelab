@@ -6,4 +6,4 @@ spec:
   selector:
     app.kubernetes.io/component: app
   ports:
-    - {name: http, port: 80, targetPort: http} # oauth2-proxy
+    - {name: http, port: 80, targetPort: http}
