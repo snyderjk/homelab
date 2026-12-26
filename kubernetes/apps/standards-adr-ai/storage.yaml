@@ -1,7 +1,7 @@
 # The register, analysis results and the model-call audit log (data/ of the
-# repo, built on the desktop and copied in; see README). nas-nfs-app = mode
-# 0777 dirs, so the app's uid 10001 can append to the audit log. Retain: the
-# audit log outlives the app.
+# repo, built on the desktop and copied in; see README). The NAS creates the
+# dir as mode 000 despite mountPermissions; the pod's fsGroup (deployment.yaml)
+# is what makes it writable. Retain: the audit log outlives the app.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
