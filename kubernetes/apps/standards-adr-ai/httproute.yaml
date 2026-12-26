@@ -1,4 +1,5 @@
-# LAN/VPN only (split DNS -> gateway). No Pangolin resource.
+# LAN: split DNS -> gateway. Public: Pangolin resource with auth ON, same hostname
+# (so the GitHub OAuth callback works on both paths).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

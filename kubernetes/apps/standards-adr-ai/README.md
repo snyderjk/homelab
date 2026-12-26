@@ -1,6 +1,9 @@
 # standards-adr-ai
 
-Standards workbench at https://standards.snyderhomelab.com (LAN/VPN only).
+Standards workbench at https://standards.snyderhomelab.com. On the LAN, split DNS
+sends it straight to the gateway. From outside, it goes through a Pangolin resource
+with auth ON: target `https://homelab-istio.istio-ingress.svc.cluster.local:443`,
+TLS Server Name `standards.snyderhomelab.com`.
 The app comes from github.com/snyderjk/standards-adr-ai (private). Its image
 is built by that repo's CI.
 
@@ -64,6 +67,10 @@ These rules are lost on reboot unless saved (`iptables-persistent`, or a
 systemd unit).
 
 ## Notes
+
+- Keep the GitHub sign-in even with Pangolin auth on. LAN requests skip
+  Pangolin, so the proxy is the only thing protecting the app (and the
+  OpenRouter key) there.
 
 - The hosted model is allowed only for loopback requests, which here means
   requests that came through the proxy after GitHub sign-in. The person must

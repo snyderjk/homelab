@@ -1,7 +1,8 @@
 # standards.snyderhomelab.com: standards workbench (github.com/snyderjk/standards-adr-ai, private).
-# LAN/VPN only, via split DNS. GitHub sign-in through an oauth2-proxy sidecar
-# (only github.com/snyderjk is allowed); the app itself listens on loopback in
-# the pod, so the proxy is the only way in.
+# LAN: split DNS -> gateway. Public: Pangolin resource with auth ON (target the
+# gateway, TLS Server Name standards.snyderhomelab.com). GitHub sign-in through an oauth2-proxy sidecar
+# (only github.com/snyderjk is allowed) applies on both paths: on the LAN it is the
+# only sign-in. The app itself listens on loopback in the pod, so the proxy is the only way in.
 # Local model: Ollama on the desktop (10.17.1.10, RTX 5080); chat on the local
 # model is unavailable while the desktop is off. Everything else still works.
 # Image: built by that repo's CI on main. Deploy = bump the tag in images: below.
