@@ -1,46 +1,39 @@
 # standards-adr-ai
 
-Standards workbench at https://standards.snyderhomelab.com. On the LAN, split DNS
-sends it straight to the gateway. From outside, it goes through a Pangolin resource
-with auth ON: target `https://homelab-istio.istio-ingress.svc.cluster.local:443`,
-TLS Server Name `standards.snyderhomelab.com`.
-The app comes from github.com/snyderjk/standards-adr-ai (private). Its image
-is built by that repo's CI.
+Standards workbench at https://standards.snyderhomelab.com. The app comes from
+github.com/snyderjk/standards-adr-ai (private). Its image is built by that
+repo's CI.
 
 ```
-browser -> gateway -> Service :80 -> pod
-                                     ├─ oauth2-proxy :4180  (GitHub sign-in, snyderjk only)
-                                     └─ app 127.0.0.1:8765  (loopback: reachable only through the proxy)
+LAN/VPN:  browser -> split DNS -> gateway -> Service :80 -> app :8765    (no login)
+Public:   browser -> Pangolin (SSO ON) -> newt -> gateway -> ...
 app -> Ollama on the desktop 10.17.1.10:11434 (local model), openrouter.ai (hosted model)
 ```
 
+The app has no login. Anyone on the LAN or VPN can use it, including the
+hosted model (`SADR_REMOTE_CHAT=any`), which spends OpenRouter credit. Each
+hosted call's client address is recorded in the audit log. Consider a credit
+limit on the OpenRouter key.
+
 ## One-time setup
 
-### 1. GitHub OAuth app
+### 1. Vault
 
-Go to GitHub → Settings → Developer settings → OAuth Apps → New OAuth App:
-
-- Homepage URL: `https://standards.snyderhomelab.com`
-- Authorization callback URL: `https://standards.snyderhomelab.com/oauth2/callback`
-
-Copy the client ID and generate a client secret.
-
-### 2. Vault
+The OpenRouter key, piped from the desktop's key file so it is never shown:
 
 ```sh
-# OAuth app + a cookie-signing secret (32 random bytes, URL-safe base64)
-vault kv put secret/standards-adr-ai/oauth \
-  client_id=<client id> \
-  client_secret=- \
-  cookie_secret="$(python3 -c 'import os,base64;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
-# (paste the client secret, then Ctrl-D)
-
-# OpenRouter key from the desktop's key file, without echoing it
 tr -d '\n' < ~/.config/standards-adr-ai/openrouter.key | \
   vault kv put secret/standards-adr-ai/openrouter api_key=-
 ```
 
 The image pull reuses `secret/cloud-cost-estimator/ghcr`.
+
+### 2. Pangolin resource (public access)
+
+- Hostname: `standards.snyderhomelab.com`
+- Target: `https://homelab-istio.istio-ingress.svc.cluster.local:443`, with
+  TLS Server Name `standards.snyderhomelab.com`
+- SSO: on
 
 ### 3. Data
 
@@ -68,13 +61,6 @@ systemd unit).
 
 ## Notes
 
-- Keep the GitHub sign-in even with Pangolin auth on. LAN requests skip
-  Pangolin, so the proxy is the only thing protecting the app (and the
-  OpenRouter key) there.
-
-- The hosted model is allowed only for loopback requests, which here means
-  requests that came through the proxy after GitHub sign-in. The person must
-  also tick "my question contains only public information".
 - Model calls go to `/data/llm-log/` on the volume (Retain). Hosted calls are
   logged with their full prompt and response.
 - Chat on the local model fails with a clear message while the desktop is off.
