@@ -22,4 +22,4 @@ resources:
   - networkpolicy.yaml
 images:
   - name: ghcr.io/snyderjk/standards-adr-ai
-    newTag: sha-cfef696 # standards-adr-ai main cfef696 (no app login; hosted chat for any client)
+    newTag: sha-054b01b # standards-adr-ai main 054b01b (status tracking for findings and ADR candidates)
